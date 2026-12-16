@@ -1,0 +1,20 @@
+# Official aws-emulator Linux package on Amazon Linux 2023 minimal.
+# Set EMULATOR_IMAGE in .env to use a prebuilt multi-arch image instead of building this.
+FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
+
+ARG TARGETARCH
+RUN set -eux; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) ARCH=x86_64 ;; \
+      arm64) ARCH=aarch64 ;; \
+      *) echo "unsupported arch ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/aws-emulator.rpm "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-${ARCH}.rpm"; \
+    rpm -i /tmp/aws-emulator.rpm; \
+    rm /tmp/aws-emulator.rpm; \
+    mkdir -p /home/emulator; \
+    chmod 777 /home/emulator
+
+ENV HOME=/home/emulator
+EXPOSE 9297
+ENTRYPOINT ["aws-emulator"]

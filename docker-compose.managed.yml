@@ -1,0 +1,42 @@
+services:
+  aws-emulator:
+    image: ${EMULATOR_IMAGE:-aws-emulator-local}
+    build:
+      context: .
+      dockerfile: Dockerfile.emulator
+    command: ["-b", "0.0.0.0", "-p", "${EMULATOR_PORT:-9297}"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HOME: /home/emulator
+      EMULATOR_BIND_ADDRESS: 0.0.0.0
+      EMULATOR_TLS_NAMES: aws-emulator,localhost,127.0.0.1
+      EMULATOR_TELEMETRY: "off"
+    volumes:
+      - ${EMULATOR_HOST_DIR:-~/.aws/emulator}:/home/emulator/.aws/emulator
+    ports:
+      - "127.0.0.1:${EMULATOR_PORT:-9297}:${EMULATOR_PORT:-9297}"
+    mem_limit: 2g
+    memswap_limit: 2g
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          test -f /home/emulator/.aws/emulator/${EMULATOR_PORT:-9297}/ca.pem &&
+          curl -fsS --cacert /home/emulator/.aws/emulator/${EMULATOR_PORT:-9297}/ca.pem
+          https://127.0.0.1:${EMULATOR_PORT:-9297}/__admin/health | grep -q ok
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  console:
+    # Use the private Compose network only when we own the emulator.
+    network_mode: !reset null
+    environment:
+      HOST: 0.0.0.0
+      EMULATOR_ENDPOINT: https://aws-emulator:${EMULATOR_PORT:-9297}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      aws-emulator:
+        condition: service_healthy

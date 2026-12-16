@@ -1,0 +1,26 @@
+{
+  "name": "client",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build"
+  },
+  "dependencies": {
+    "@aws-sdk/util-dynamodb": "^3.996.10",
+    "@cloudscape-design/collection-hooks": "^1.0.113",
+    "@cloudscape-design/components": "^3.0.1439",
+    "@cloudscape-design/global-styles": "^1.0.73",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

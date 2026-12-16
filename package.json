@@ -1,0 +1,22 @@
+{
+  "name": "eztyn-console-simulator",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client && npm run build -w server",
+    "start": "npm start -w server",
+    "typecheck": "tsc --noEmit -p server && tsc --noEmit -p client",
+    "up": "node scripts/compose.mjs up",
+    "down": "node scripts/compose.mjs down",
+    "test": "node --import tsx --test scripts/*.test.mts",
+    "check:catalog": "tsx scripts/check-catalog.mts"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

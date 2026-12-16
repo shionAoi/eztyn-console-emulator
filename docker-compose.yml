@@ -1,0 +1,20 @@
+# Safe default: use the existing emulator without joining or changing its networks.
+# Use npm run up for automatic detection and fallback to the managed stack.
+services:
+  console:
+    build:
+      context: .
+      dockerfile: Dockerfile.console
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+      EMULATOR_ENDPOINT: https://127.0.0.1:${EMULATOR_PORT:-9297}
+      EMULATOR_PORT: ${EMULATOR_PORT:-9297}
+      EMULATOR_DATA_DIR: /emulator-data
+    volumes:
+      - type: bind
+        source: ${EMULATOR_HOST_DIR:-~/.aws/emulator}
+        target: /emulator-data
+        read_only: true
+        bind:
+          create_host_path: false
