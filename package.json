@@ -14,7 +14,8 @@
     "up": "node scripts/compose.mjs up",
     "down": "node scripts/compose.mjs down",
     "test": "node --import tsx --test scripts/*.test.mts",
-    "check:catalog": "tsx scripts/check-catalog.mts"
+    "check:catalog": "tsx scripts/check-catalog.mts",
+    "probe:limits": "tsx scripts/probe-limits.mts"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

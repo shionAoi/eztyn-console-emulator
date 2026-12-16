@@ -5,7 +5,7 @@ import path from 'node:path';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { createRequire } from 'node:module';
 import * as protocols from '@aws-sdk/core/protocols';
-import { describeInput } from './schema.js';
+import { describeInput, enumOptions } from './schema.js';
 
 type SdkModule = Record<string, unknown>;
 type AnyClient = { send(command: unknown): Promise<unknown>; destroy(): void };
@@ -13,7 +13,8 @@ type ClientCtor = new (config: Record<string, unknown>) => AnyClient;
 type CommandCtor = new (input: unknown) => unknown;
 
 // Every installed @aws-sdk/client-<name> is a service; <name> is its id (e.g. "cloudwatch-logs").
-const pkg = createRequire(import.meta.url)('../package.json') as { dependencies: Record<string, string> };
+const require = createRequire(import.meta.url);
+const pkg = require('../package.json') as { dependencies: Record<string, string> };
 export const SERVICES = Object.keys(pkg.dependencies)
   .filter((d) => d.startsWith('@aws-sdk/client-'))
   .map((d) => d.slice('@aws-sdk/client-'.length))
@@ -124,6 +125,18 @@ export async function operationSchema(service: string, operation: string) {
   const mod = await sdk(service);
   commandFor(mod, service, operation);
   return describeInput(mod[`${operation}$`]);
+}
+
+/** Input fields for request forms, with the predefined values of enum fields. */
+export async function requestFields(service: string, operation: string) {
+  const { fields, shape } = await operationSchema(service, operation);
+  if (!shape) return { fields };
+  const dir = path.join(path.dirname(require.resolve(`@aws-sdk/client-${service}/package.json`)), 'dist-types/ts3.4/models');
+  // Without type declarations, fields fall back to free text.
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith('models_')) : [];
+  const types = files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const options = enumOptions(await sdk(service), types, shape);
+  return { fields: fields.map((f) => ({ ...f, options: options[f.name] })) };
 }
 
 export class BadRequest extends Error { statusCode = 400; name = 'BadRequest'; }

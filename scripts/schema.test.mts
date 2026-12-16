@@ -23,6 +23,19 @@ test('operation metadata describes real SDK fields without contacting an endpoin
   assert.deepEqual((await sdk.operationSchema('sts', 'GetCallerIdentity')).fields, []);
 });
 
+test('enum fields list their predefined values, and free-text fields do not', async () => {
+  const options = async (service: string, operation: string, name: string) =>
+    (await sdk.requestFields(service, operation)).fields.find(f => f.name === name)?.options;
+  assert.ok((await options('lambda', 'CreateFunction', 'Runtime'))?.includes('nodejs22.x'));
+  assert.deepEqual((await options('lambda', 'CreateFunction', 'Architectures'))?.toSorted(), ['arm64', 'x86_64']);
+  assert.ok((await options('ec2', 'RunInstances', 'InstanceType'))?.includes('t3.micro'));
+  assert.deepEqual((await options('dynamodb', 'CreateTable', 'BillingMode'))?.toSorted(), ['PAY_PER_REQUEST', 'PROVISIONED']);
+  assert.equal(await options('lambda', 'CreateFunction', 'Handler'), undefined);
+  assert.equal(await options('lambda', 'CreateFunction', 'VpcConfig'), undefined);
+  assert.deepEqual((await sdk.requestFields('sts', 'GetCallerIdentity')).fields, []);
+  await assert.rejects(sdk.requestFields('../ec2', 'RunInstances'), sdk.BadRequest);
+});
+
 test('only operations from installed services have metadata', async () => {
   await assert.rejects(sdk.operationSchema('../ec2', 'RunInstances'), sdk.BadRequest);
   await assert.rejects(sdk.operationSchema('s3', '$'), sdk.BadRequest);

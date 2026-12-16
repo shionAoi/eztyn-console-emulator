@@ -7,10 +7,13 @@ import FormField from '@cloudscape-design/components/form-field';
 import Input from '@cloudscape-design/components/input';
 import Modal from '@cloudscape-design/components/modal';
 import SegmentedControl from '@cloudscape-design/components/segmented-control';
+import Select from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import FormModal from '../components/FormModal';
-import { call, isNotImplemented } from '../api';
+import { call, fetchFields, isNotImplemented, useAsync } from '../api';
 import { useNotify } from '../context';
+import { renderLimited } from '../components/Limited';
+import { optionLimits } from '../limits';
 import { configurationInput, deployInput, environmentInput, FunctionConfig, publishInput } from '../lambdaFunctions';
 
 interface Dialog {
@@ -18,8 +21,15 @@ interface Dialog {
   onSuccess(): void;
 }
 
+const runtimeLimits = optionLimits('lambda', 'CreateFunction', 'Runtime');
+
+// Undefined while loading or unavailable; forms then keep a text input.
+const useRuntimes = (enabled: boolean) => useAsync(async () =>
+  enabled ? (await fetchFields('lambda', 'CreateFunction')).find(f => f.name === 'Runtime')?.options : undefined, [enabled]).data;
+
 export function DeployModal({ current, onDismiss, onSuccess }: Dialog & { current?: FunctionConfig }) {
   const notify = useNotify();
+  const runtimes = useRuntimes(!current);
   const [values, setValues] = useState<Record<string, string>>({ Runtime: 'nodejs22.x', Handler: 'index.handler' });
   const [source, setSource] = useState('zip');
   const [files, setFiles] = useState<File[]>([]);
@@ -61,7 +71,13 @@ export function DeployModal({ current, onDismiss, onSuccess }: Dialog & { curren
           ? <Alert type="warning">This replaces the code in $LATEST. Published versions will not change.</Alert>
           : <>
             {field('FunctionName', 'Function name')}
-            {field('Runtime', 'Runtime', 'Enter a runtime identifier supported by your emulator.')}
+            {runtimes
+              ? <FormField label="Runtime" errorText={runtimeLimits[values.Runtime]}>
+                <Select filteringType="auto" renderOption={renderLimited(value => runtimeLimits[value])} selectedOption={{ value: values.Runtime }} disabled={busy}
+                  options={runtimes.map(value => ({ value }))}
+                  onChange={({ detail }) => setValues(v => ({ ...v, Runtime: detail.selectedOption.value! }))} />
+              </FormField>
+              : field('Runtime', 'Runtime', 'Enter a runtime identifier supported by your emulator.')}
             {field('Handler', 'Handler', 'The entry point in your deployment package.')}
             {field('Role', 'Execution role ARN', 'Use an existing IAM role in your local emulator.')}
           </>}
@@ -90,6 +106,7 @@ export type EditMode = 'config' | 'environment' | 'publish' | 'code';
 
 export function FunctionEditor({ current, mode, onDismiss, onSuccess }: Dialog & { current: FunctionConfig; mode: EditMode }) {
   const notify = useNotify();
+  const runtimes = useRuntimes(mode === 'config' && current.PackageType !== 'Image');
   const save = async (operation: string, input: object) => {
     try {
       const result = await call('lambda', operation, input);
@@ -123,7 +140,7 @@ export function FunctionEditor({ current, mode, onDismiss, onSuccess }: Dialog &
       { key: 'Timeout', label: 'Timeout (seconds)', initial: String(current.Timeout ?? '') },
       { key: 'Role', label: 'Execution role ARN', initial: current.Role },
       ...(current.PackageType === 'Image' ? [] : [
-        { key: 'Runtime', label: 'Runtime', initial: current.Runtime },
+        { key: 'Runtime', label: 'Runtime', initial: current.Runtime, options: runtimes, limits: runtimeLimits },
         { key: 'Handler', label: 'Handler', initial: current.Handler },
       ]),
     ]}

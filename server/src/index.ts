@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { ENDPOINT, SERVICES, authEnabled, call, health, operations, operationSchema } from './emulator.js';
+import { ENDPOINT, SERVICES, authEnabled, call, health, operations, operationSchema, requestFields } from './emulator.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? 'info' }, bodyLimit: 200 * 1024 * 1024 });
 
@@ -33,7 +33,7 @@ app.get('/api/health', async () => ({
 app.get('/api/services', async () => SERVICES);
 app.get<{ Params: { service: string } }>('/api/services/:service', async (req) => operations(req.params.service));
 app.get<{ Params: { service: string; operation: string } }>('/api/services/:service/:operation',
-  async ({ params }) => operationSchema(params.service, params.operation));
+  async ({ params }) => requestFields(params.service, params.operation));
 
 interface CallBody { service: string; operation: string; input?: unknown; region?: string }
 app.post<{ Body: CallBody }>('/api/call', async (req, reply) => {
@@ -73,4 +73,4 @@ if (fs.existsSync(dist)) {
     req.url.startsWith('/api/') ? reply.code(404).send({ name: 'NotFound', message: req.url }) : reply.sendFile('index.html'));
 }
 
-await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 3000) });
+await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 4057) });

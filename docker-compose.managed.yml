@@ -36,7 +36,7 @@ services:
       HOST: 0.0.0.0
       EMULATOR_ENDPOINT: https://aws-emulator:${EMULATOR_PORT:-9297}
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4057:4057"
     depends_on:
       aws-emulator:
         condition: service_healthy

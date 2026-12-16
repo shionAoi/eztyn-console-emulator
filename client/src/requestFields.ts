@@ -4,6 +4,8 @@ export interface RequestField {
   required: boolean;
   sensitive: boolean;
   members?: string[];
+  /** Predefined values, for enum fields and arrays of enums. */
+  options?: string[];
 }
 
 export function parseRequest(value: string): Record<string, unknown> {

@@ -14,6 +14,8 @@ import RequestEditor from '../components/RequestEditor';
 import { Json } from '../components/Display';
 import { ApiError, call, isNotImplemented, useAsync } from '../api';
 import { useNotify } from '../context';
+import { renderLimited } from '../components/Limited';
+import { operationLimit } from '../limits';
 import { parseRequest } from '../requestFields';
 
 export default function Explorer() {
@@ -72,13 +74,14 @@ function ServiceExplorer({ service }: { service: string }) {
                 />
               </FormField>
               <FormField label="Operation" constraintText={`${ops.length} SDK operations`}
-                errorText={operation && !known && !operations.loading ? 'Choose an operation from the list.' : undefined}>
+                errorText={operation && !known && !operations.loading ? 'Choose an operation from the list.' : operationLimit(service, operation)}>
                 <Autosuggest
                   value={operation}
                   disabled={busy}
                   onChange={({ detail }) => setParams({ service, operation: detail.value }, { replace: true })}
                   options={ops.map((value) => ({ value }))}
                   filteringType="auto"
+                  renderOption={renderLimited((value) => operationLimit(service, value))}
                   placeholder="e.g. ListBuckets"
                   enteredTextLabel={(v) => `Use "${v}"`}
                   virtualScroll

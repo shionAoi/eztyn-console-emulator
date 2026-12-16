@@ -29,5 +29,18 @@ export function describeInput(operation: unknown) {
       sensitive: !!member.getMergedTraits().sensitive, members,
     };
   });
-  return { fields };
+  return { fields, shape: shape[2] as string };
+}
+
+// Runtime schemas omit enums, so match the generated field types to the enum objects the SDK exports.
+export function enumOptions(mod: Record<string, unknown>, types: string, shape: string) {
+  const body = types.match(new RegExp(`export interface ${shape}(?: extends [^{]+)? {\\n([\\s\\S]*?)\\n}`))?.[1] ?? '';
+  const options: Record<string, string[]> = {};
+  for (const [, name, type] of body.matchAll(/^  (\w+)\??: (\w+)(?:\[\])?(?: \| undefined)?;/gm)) {
+    const values = mod[type];
+    if (!values || typeof values !== 'object' || Array.isArray(values)) continue;
+    const list = Object.values(values);
+    if (list.length && list.every(v => typeof v === 'string')) options[name] = list;
+  }
+  return options;
 }

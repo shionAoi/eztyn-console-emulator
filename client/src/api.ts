@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNotify } from './context';
+import { RequestField } from './requestFields';
 
 /** Regions grouped as in the console's region selector. */
 export const REGION_GROUPS: [string, [string, string][]][] = [
@@ -34,6 +35,12 @@ export async function call<T = any>(service: string, operation: string, input: o
   const body = await res.json().catch(() => ({ name: 'BadResponse', message: res.statusText }));
   if (!res.ok) throw new ApiError(body.name ?? 'Error', body.message ?? res.statusText, res.status);
   return body as T;
+}
+
+export async function fetchFields(service: string, operation: string) {
+  const response = await fetch(`/api/services/${encodeURIComponent(service)}/${encodeURIComponent(operation)}`);
+  if (!response.ok) throw new Error('SDK field information unavailable. You can still enter values manually.');
+  return (await response.json() as { fields: RequestField[] }).fields;
 }
 
 export const objectUrl = (bucket: string, key: string, download = false, versionId?: string) =>

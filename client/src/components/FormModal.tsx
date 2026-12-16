@@ -11,6 +11,7 @@ import Modal from '@cloudscape-design/components/modal';
 import Select from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Textarea from '@cloudscape-design/components/textarea';
+import { renderLimited } from './Limited';
 
 export interface Field {
   key: string;
@@ -22,6 +23,8 @@ export interface Field {
   json?: boolean;
   multiline?: boolean;
   options?: string[];
+  /** Reasons by option value, for options aws-emulator cannot run. */
+  limits?: Record<string, string>;
   disabled?: boolean;
 }
 
@@ -85,9 +88,11 @@ export default function FormModal({ title, fields, submitLabel = 'Create', onDis
         <Form>
           <SpaceBetween size="m">
             {fields.map((f) => (
-              <FormField key={f.key} label={f.label} description={f.description} constraintText={f.optional ? 'Optional' : undefined}>
+              <FormField key={f.key} label={f.label} description={f.description} errorText={f.limits?.[values[f.key]]} constraintText={f.optional ? 'Optional' : undefined}>
                 {f.options ? (
                   <Select
+                    filteringType={f.options.length > 10 ? 'auto' : 'none'}
+                    renderOption={renderLimited((value) => f.limits?.[value])}
                     selectedOption={{ value: values[f.key] }}
                     options={f.options.map((o) => ({ value: o }))}
                     onChange={({ detail }) => set(f.key, detail.selectedOption.value ?? '')}

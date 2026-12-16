@@ -1,8 +1,8 @@
 // Calls every catalog list operation through the running BFF and checks the item paths resolve.
-// Usage: npm run check:catalog  (BFF must be running; BFF_URL overrides http://127.0.0.1:3000)
+// Usage: npm run check:catalog  (BFF must be running; BFF_URL overrides http://127.0.0.1:4057)
 import { CATALOG, fillAction, getPath, humanize, itemsOf, RESOURCE_ACTIONS, serviceById } from '../client/src/catalog.ts';
 
-const base = process.env.BFF_URL ?? 'http://127.0.0.1:3000';
+const base = process.env.BFF_URL ?? 'http://127.0.0.1:4057';
 const installed: string[] = await fetch(`${base}/api/services`).then((r) => r.json());
 
 // humanize self-check

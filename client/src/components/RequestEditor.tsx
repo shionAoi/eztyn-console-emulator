@@ -4,11 +4,14 @@ import ExpandableSection from '@cloudscape-design/components/expandable-section'
 import FormField from '@cloudscape-design/components/form-field';
 import Input from '@cloudscape-design/components/input';
 import SegmentedControl from '@cloudscape-design/components/segmented-control';
+import Multiselect from '@cloudscape-design/components/multiselect';
 import Select from '@cloudscape-design/components/select';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import Textarea from '@cloudscape-design/components/textarea';
-import { useAsync } from '../api';
+import { fetchFields, useAsync } from '../api';
+import { optionLimits } from '../limits';
+import { renderLimited } from './Limited';
 import { editField, parseRequest, RequestField } from '../requestFields';
 
 interface Props {
@@ -21,10 +24,24 @@ interface Props {
 
 const booleans = [{ value: '', label: 'Not set' }, { value: 'true', label: 'True' }, { value: 'false', label: 'False' }];
 
-function FieldControl({ field, text, change }: { field: RequestField; text: string; change(text: string): void }) {
+function FieldControl({ field, limits, current, text, change }: { field: RequestField; limits: Record<string, string>; current: unknown; text: string; change(text: string): void }) {
   if (field.kind === 'boolean') return (
     <Select options={booleans} selectedOption={booleans.find(o => o.value === text) ?? null}
       onChange={({ detail }) => change(detail.selectedOption.value!)} />
+  );
+  if (field.options && field.kind === 'string') return (
+    <Select filteringType={field.options.length > 10 ? 'auto' : 'none'} virtualScroll={field.options.length > 100}
+      renderOption={renderLimited(value => limits[value])}
+      placeholder="Choose an option" selectedOption={text ? { value: text } : null}
+      options={[...(field.required ? [] : [{ value: '', label: 'Not set' }]), ...field.options.map(value => ({ value }))]}
+      onChange={({ detail }) => change(detail.selectedOption.value!)} />
+  );
+  if (field.options && field.kind === 'array' && (current === undefined || Array.isArray(current))) return (
+    <Multiselect filteringType={field.options.length > 10 ? 'auto' : 'none'} virtualScroll={field.options.length > 100}
+      renderOption={renderLimited(value => limits[value])}
+      placeholder="Choose options" selectedOptions={(current ?? []).map(value => ({ value }))}
+      options={field.options.map(value => ({ value }))}
+      onChange={({ detail }) => change(detail.selectedOptions.length ? JSON.stringify(detail.selectedOptions.map(o => o.value)) : '')} />
   );
   if (['array', 'object', 'json'].includes(field.kind)) return (
     <div className="mono">
@@ -44,12 +61,7 @@ export default function RequestEditor(props: Props) {
 }
 
 function OperationEditor({ service, operation, value, onChange, onValidityChange }: Props) {
-  const schema = useAsync(async () => {
-    if (!operation) return undefined;
-    const response = await fetch(`/api/services/${encodeURIComponent(service)}/${encodeURIComponent(operation)}`);
-    if (!response.ok) throw new Error('SDK field information unavailable. You can still use JSON.');
-    return (await response.json() as { fields: RequestField[] }).fields;
-  }, [service, operation]);
+  const schema = useAsync(async () => operation ? fetchFields(service, operation) : undefined, [service, operation]);
   const [raw, setRaw] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, { text: string; error?: string }>>({});
   let input: Record<string, unknown> = {};
@@ -81,10 +93,12 @@ function OperationEditor({ service, operation, value, onChange, onValidityChange
     const serialized = typeof current === 'string' && kind !== 'json' ? current : JSON.stringify(current, null, 2);
     const text = drafts[name]?.text ?? serialized ?? '';
     const type = ['object', 'array'].includes(kind) ? `JSON ${kind}` : kind;
+    const limits = optionLimits(service, operation, name);
+    const problems = (Array.isArray(current) ? current : [current]).filter(v => typeof v === 'string' && limits[v]).map(v => `${v}: ${limits[v]}`);
     return (
-      <FormField key={name} label={name} errorText={drafts[name]?.error}
+      <FormField key={name} label={name} errorText={drafts[name]?.error ?? (problems.join(' ') || undefined)}
         constraintText={`${required ? 'Required' : 'Optional'} · ${type}${members?.length ? ' · Fields: ' + members.join(', ') : ''}`}>
-        <FieldControl field={field} text={text} change={next => change(field, next)} />
+        <FieldControl field={field} limits={limits} current={current} text={text} change={next => change(field, next)} />
       </FormField>
     );
   }

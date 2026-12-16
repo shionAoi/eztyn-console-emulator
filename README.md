@@ -73,7 +73,7 @@
 
 ```mermaid
 flowchart LR
-  Browser["Browser<br/>React 18 + Cloudscape UI"] -->|"HTTP :3000 (or Vite :5173)"| BFF["Node.js Fastify BFF (/server)<br/>AWS SDK v3 + SigV4 Signing"]
+  Browser["Browser<br/>React 18 + Cloudscape UI"] -->|"HTTP :4057 (or Vite :5173)"| BFF["Node.js Fastify BFF (/server)<br/>AWS SDK v3 + SigV4 Signing"]
   BFF -->|"HTTPS :9297 (CA-verified)"| Emulator["aws-emulator<br/>Local AWS Emulation"]
   Shared["~/.aws/emulator/&lt;port&gt;/<br/>ca.pem &amp; emulator_credentials"] -.->|"Read-only mount (/emulator-data:ro)<br/>auto-reloaded on mtime / auth / TLS error"| BFF
 ```
@@ -83,7 +83,7 @@ flowchart LR
 ## Quick Start
 
 **Already running an emulator on `127.0.0.1:9297` with files in `~/.aws/emulator`?**
-Run this from the repository root, then open [http://127.0.0.1:3000](http://127.0.0.1:3000):
+Run this from the repository root, then open [http://127.0.0.1:4057](http://127.0.0.1:4057):
 
 ```sh
 docker compose up --build -d
@@ -109,7 +109,7 @@ EMULATOR_PORT=9297
 EMULATOR_HOST_DIR=~/.aws/emulator
 ```
 
-Use the published host port and the directory **above** the port folder. For example, the console must be able to read `~/.aws/emulator/9297/ca.pem` and, when authentication is enabled, `emulator_credentials` beside it. Check the connection at [http://127.0.0.1:3000/api/health](http://127.0.0.1:3000/api/health). If no emulator is listening, this command does **not** create one.
+Use the published host port and the directory **above** the port folder. For example, the console must be able to read `~/.aws/emulator/9297/ca.pem` and, when authentication is enabled, `emulator_credentials` beside it. Check the connection at [http://127.0.0.1:4057/api/health](http://127.0.0.1:4057/api/health). If no emulator is listening, this command does **not** create one.
 
 </details>
 
@@ -132,7 +132,7 @@ Use `npm run down` with the same project and settings. It checks the name again 
 
 You do **not** need to remove your existing container or image. Adding the second Compose file selects managed mode. Clearing `EMULATOR_IMAGE` alone does not switch modes.
 
-This example keeps an existing emulator on port 9297 untouched by using a **different port and data directory**. Only one console can listen on port 3000 at a time. Stop the console-only service first if it is running. Run these commands in the same shell:
+This example keeps an existing emulator on port 9297 untouched by using a **different port and data directory**. Only one console can listen on port 4057 at a time. Stop the console-only service first if it is running. Run these commands in the same shell:
 
 ```sh
 export EMULATOR_PORT=9298
@@ -170,7 +170,7 @@ With the emulator already running on the host:
 
 ```sh
 npm install
-npm run dev        # BFF on :3000, Vite on http://localhost:5173
+npm run dev        # BFF on :4057, Vite on http://localhost:5173
 ```
 
 Production build without Docker: `npm run build && npm start` (the BFF serves `client/dist`).
@@ -187,7 +187,7 @@ Production build without Docker: `npm run build && npm start` (the BFF serves `c
 | **Search (`Alt+S`)** | Press `Alt+S` for services and features. Enter a resource name or identifier and press Enter to search the selected region. Resource search lists catalog sources through the BFF (up to four at a time); limit it to one service with the selector. Failed sources are reported separately. |
 | **Service Catalog** | 95 services, 160 catalog resource types, 102 create templates, and 87 actions. List pages follow common continuation tokens. Use table preferences to choose columns, page size, and density, and review the selected resource and request before applying a change. |
 | **S3** | Browse prefixes, create folders, upload, preview, download, copy, inspect bucket properties, manage versioning, and browse or delete specific versions. Deleting a specific version is permanent. |
-| **Lambda** | Create functions from a ZIP or S3, update code and configuration, manage environment variables, publish versions, and invoke functions with a JSON test event. Wait for the function to become active before applying more changes. |
+| **Lambda** | See triggers and destinations in a function overview, and add or remove them. Create functions from a ZIP or S3, update code and configuration, manage environment variables, publish versions, and invoke functions with a JSON test event. Wait for the function to become active before applying more changes. |
 | **DynamoDB** | Manage tables, scan or query a table or index, filter, page through results, and edit items. Use DynamoDB JSON for binary values, sets, and precise numbers. Keys cannot be changed in place. |
 | **SQS & SNS** | Standard and FIFO options, queue configuration, polling and message deletion, publishing, and subscriptions. For SNS delivery to SQS, grant the topic permission to send to the target queue in its queue policy; creating a subscription does not grant this permission. |
 | **IAM, STS, SSM & Secrets** | Inspect caller identity, access key metadata, and policies; create and delete users, roles, and customer-managed policies. Parameter Store and Secrets Manager support text CRUD. |
@@ -206,7 +206,7 @@ Production build without Docker: `npm run build && npm start` (the BFF serves `c
 | `EMULATOR_ENDPOINT` | `https://127.0.0.1:9297` | `https://aws-emulator:9297` in managed mode only |
 | `EMULATOR_PORT` | `9297` | Selects `<EMULATOR_DATA_DIR>/<port>/` |
 | `EMULATOR_DATA_DIR` | `~/.aws/emulator` | `/emulator-data` (read-only) in Compose |
-| `PORT` / `HOST` | `3000` / `127.0.0.1` | BFF listen address |
+| `PORT` / `HOST` | `4057` / `127.0.0.1` | BFF listen address |
 
 `ca.pem` and `emulator_credentials` are reloaded whenever their `mtime` changes (the emulator rewrites them on every restart) and after any auth or TLS error. If `emulator_credentials` is missing (`--auth off`), dummy keys are used.
 
@@ -220,6 +220,10 @@ Production build without Docker: `npm run build && npm start` (the BFF serves `c
 2. Add a `ServiceDef` / `r(...)` entry to [`client/src/catalog.ts`](client/src/catalog.ts); add console actions to `RESOURCE_ACTIONS` (`"{id}"` in the request template becomes the selected item's id).
 3. Run `npm run check:catalog` with the BFF running; it calls every list operation against the emulator and checks the item paths and that every action names a real SDK operation.
 
+### Refreshing emulator limits
+
+Options and operations that `aws-emulator` cannot run appear in red with a `?` that gives the reason. They are recorded in [`client/src/limits.json`](client/src/limits.json). After updating the emulator or the SDK packages, run `npm run probe:limits` (about a minute, needs Docker; `EMULATOR_IMAGE` selects the image, default `aws-emulator:latest`). It starts a disposable emulator, sends every operation and predefined option to it, and removes it afterwards. Your own emulator is not used.
+
 If a newer SDK release moves a service to a wire protocol the emulator does not speak (as happened with Athena), add it to `PROTOCOL_OVERRIDES` in [`server/src/emulator.ts`](server/src/emulator.ts).
 
 ### BFF Endpoints
@@ -229,7 +233,7 @@ If a newer SDK release moves a service to a wire protocol the emulator does not 
 | `POST /api/call` | `{ service, operation, input, region }` runs `<operation>Command` from `@aws-sdk/client-<service>` |
 | `GET /api/services` | Lists installed SDK clients |
 | `GET /api/services/:service` | Lists a client's operations |
-| `GET /api/services/:service/:operation` | Lists top-level input fields and required flags |
+| `GET /api/services/:service/:operation` | Lists top-level input fields, required flags, and predefined values for enum fields |
 | `GET\|PUT /api/s3/object?bucket=&key=` | Object downloads and uploads (`GET` accepts `versionId`; `PUT` accepts `ifNoneMatch=1` to reject an existing key) |
 | `GET /api/health` | Reports BFF and emulator health status |
 

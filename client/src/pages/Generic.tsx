@@ -21,6 +21,8 @@ import { Json, Value } from '../components/Display';
 import { call, isNotImplemented, useAsync } from '../api';
 import { useConfirmDelete, useNotify } from '../context';
 import { fillAction, getPath, humanize, idInput, loadResourceRows, matchesSelection, ResourceAction, ResourceDef, serviceById, serviceHome, ServiceDef } from '../catalog';
+import { Limited } from '../components/Limited';
+import { operationLimit } from '../limits';
 import { parseRequest } from '../requestFields';
 
 type Item = Record<string, unknown>;
@@ -114,6 +116,7 @@ function RequestModal({ service, label, operation, template, id, onDismiss, onDo
         </Box>
       }>
       <SpaceBetween size="m">
+        {operationLimit(service, operation) && <Alert type="error" header="This request will not work">{operationLimit(service, operation)}</Alert>}
         <Box>{operation} request{id && <> for <strong>{id}</strong></>}</Box>
         <RequestEditor service={service} operation={operation} value={payload} onValidityChange={setValid}
           onChange={next => { setPayload(next); setConfirmation(''); setError(undefined); }} />
@@ -138,6 +141,10 @@ function ResourceActions({ svc, res, id, onDone }: { svc: ServiceDef; res: Resou
       <ButtonDropdown
         disabled={!id}
         items={res.actions.map(([label], i) => ({ id: String(i), text: label }))}
+        renderItem={({ item }) => {
+          const reason = item.type === 'action' && operationLimit(svc.sdk, res.actions![Number(item.option.id)][1]);
+          return reason ? <div className="limit-item"><Limited reason={reason} open={item.highlighted}>{item.option.text}</Limited></div> : null;
+        }}
         onItemClick={({ detail }) => setAction(res.actions![Number(detail.id)])}
       >
         Actions
@@ -158,7 +165,8 @@ function ResourceListView({ svc, res }: { svc: ServiceDef; res: ResourceDef }) {
   const { data, loading, error, reload } = useAsync(() => listResource(svc, res), [svc, res]);
   const type = singular(res.name);
 
-  const create = res.create && <Button variant="primary" onClick={() => setCreating(true)}>Create {type}</Button>;
+  const createLimit = res.create && operationLimit(svc.sdk, res.create[0]);
+  const create = res.create && <Button variant={createLimit ? 'normal' : 'primary'} onClick={() => setCreating(true)}><Limited reason={createLimit}>Create {type}</Limited></Button>;
 
   const remove = async (item: Item) => {
     const [op, field, extra] = res.del!;
@@ -194,7 +202,7 @@ function ResourceListView({ svc, res }: { svc: ServiceDef; res: ResourceDef }) {
           <>
             {!res.noDetail && <Button disabled={!sel} onClick={() => sel && navigate(detailHref(svc, res, idOf(res, sel)))}>View details</Button>}
             <ResourceActions svc={svc} res={res} id={sel && idOf(res, sel)} onDone={reload} />
-            {res.del && <Button disabled={!sel} onClick={() => sel && remove(sel)}>Delete</Button>}
+            {res.del && <Button disabled={!sel} onClick={() => sel && remove(sel)}><Limited reason={operationLimit(svc.sdk, res.del[0])}>Delete</Limited></Button>}
             {create}
           </>
         )}
@@ -263,7 +271,7 @@ function ResourceDetailView({ svc, res, id }: { svc: ServiceDef; res: ResourceDe
             <SpaceBetween direction="horizontal" size="xs">
               <Button iconName="refresh" ariaLabel="Refresh" onClick={reload} />
               <ResourceActions svc={svc} res={res} id={data ? id : undefined} onDone={reload} />
-              {res.del && <Button onClick={remove} disabled={!data}>Delete</Button>}
+              {res.del && <Button onClick={remove} disabled={!data}><Limited reason={operationLimit(svc.sdk, res.del[0])}>Delete</Limited></Button>}
             </SpaceBetween>
           }
         >
